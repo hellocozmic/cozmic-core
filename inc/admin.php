@@ -73,6 +73,90 @@ function cozmic_core_tidy_admin_menu(): void {
 add_action( 'admin_menu', 'cozmic_core_tidy_admin_menu', 999 );
 
 /**
+ * Admin menus hidden from everyone who is not an administrator.
+ *
+ * This covers the stock Editor role as well as the Cozmic client role, because
+ * plenty of client logins are plain editors. Each of these pages is either
+ * something Cozmic looks after (SEO, tools) or something a business site does
+ * not use (comments, a profile screen nobody needs to visit). The capabilities
+ * stay as they are: an editor who types the URL still gets the page, which is
+ * fine, because none of these pages can damage the site.
+ *
+ * Yoast is matched by prefix rather than by one slug. When a user cannot manage
+ * Yoast's settings, Yoast promotes the first sub-page they *can* open (Workouts,
+ * Redirects, Academy, depending on version and licence) to be the top-level
+ * menu, so its slug changes from one site to the next.
+ *
+ * @return array{slugs: string[], prefixes: string[]}
+ */
+function cozmic_core_editor_hidden_menus(): array {
+	return (array) apply_filters(
+		'cozmic_core_editor_hidden_menus',
+		array(
+			'slugs'    => array( 'edit-comments.php', 'profile.php', 'tools.php' ),
+			'prefixes' => array( 'wpseo_' ),
+		)
+	);
+}
+
+/**
+ * Whether the current user gets the trimmed admin.
+ */
+function cozmic_core_trim_admin_for_user(): bool {
+	return is_user_logged_in() && ! current_user_can( 'manage_options' );
+}
+
+/**
+ * Hide the menus above for non-administrators.
+ */
+function cozmic_core_tidy_editor_menu(): void {
+	global $menu;
+
+	if ( ! cozmic_core_trim_admin_for_user() || ! is_array( $menu ) ) {
+		return;
+	}
+
+	$hidden = cozmic_core_editor_hidden_menus();
+
+	foreach ( (array) ( $hidden['slugs'] ?? array() ) as $slug ) {
+		remove_menu_page( (string) $slug );
+	}
+
+	$prefixes = (array) ( $hidden['prefixes'] ?? array() );
+
+	foreach ( $menu as $item ) {
+		$slug = (string) ( $item[2] ?? '' );
+
+		foreach ( $prefixes as $prefix ) {
+			if ( '' !== $prefix && str_starts_with( $slug, (string) $prefix ) ) {
+				remove_menu_page( $slug );
+			}
+		}
+	}
+}
+add_action( 'admin_menu', 'cozmic_core_tidy_editor_menu', 9999 );
+
+/**
+ * Take the same items out of the toolbar along the top of the screen.
+ *
+ * Comments and Yoast both add a toolbar link, and "Edit Profile" sits under the
+ * account menu, so hiding the side menu alone would leave a way back to each.
+ * Log Out stays.
+ *
+ * @param WP_Admin_Bar $bar The toolbar.
+ */
+function cozmic_core_tidy_editor_admin_bar( WP_Admin_Bar $bar ): void {
+	if ( ! cozmic_core_trim_admin_for_user() ) {
+		return;
+	}
+
+	foreach ( array( 'comments', 'wpseo-menu', 'edit-profile' ) as $node ) {
+		$bar->remove_node( $node );
+	}
+}
+add_action( 'admin_bar_menu', 'cozmic_core_tidy_editor_admin_bar', 999 );
+
+/**
  * Quieten the dashboard for clients.
  *
  * WordPress news and Quick Draft are noise on a business site: one is a feed of
