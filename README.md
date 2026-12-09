@@ -39,6 +39,7 @@ inc/admin.php     Admin governance: block locking, menu and dashboard tidying
 inc/settings.php  The two settings screens, both REST-exposed
 inc/seo.php       Meta description, LocalBusiness, FAQPage, Event
 inc/gravity-forms.php  Notification sender fix + honeypot default
+inc/gravity-forms-pitches.php  Sales pitches filed as spam
 inc/updates.php   Plugin Update Checker wiring
 assets/js/        The editor sidebar panel (no build step, plain wp.* globals)
 ```
@@ -182,7 +183,7 @@ no SEO plugin builds either from core blocks or Cozmic meta, so nothing collides
 
 ## Gravity Forms
 
-Two defaults, both filterable:
+Three defaults, all filterable:
 
 - **Notification sender.** Gravity Forms defaults a notification's From address
   to the address the visitor typed in. That is now the most common reason a
@@ -192,6 +193,22 @@ Two defaults, both filterable:
   Reply-To, so hitting reply still reaches them. A notification already sending
   from the business's own address is left alone.
 - **Honeypot on**, matching the platform's no-CAPTCHA posture.
+- **Sales pitches go to Spam.** Each message is scored against phrases that
+  pitches use and customers don't (SEO, virtual assistants, business brokers,
+  "I came across your website"), plus outside links, link markup and non-Latin
+  scripts. It takes two signals (a score of 4) to count. Over 787 real messages
+  on five client sites it caught 272, none of them a real enquiry, and let about
+  a quarter of the pitches through, on purpose. Caught messages land in
+  Entries > Spam with a note giving the score, send no notification, and come
+  back with "Not spam". Forms that take payment and forms without a paragraph
+  field are never scored. Filters: `cozmic_core_gf_pitch_rules` (add or drop
+  phrases; an agency's own site would drop `seo`, `web-pitch` and `marketing`),
+  `cozmic_core_gf_pitch_threshold` (default 4), `cozmic_core_gf_pitch_filter`
+  (false to skip a form).
+
+A standard contact form is not this plugin's to create, and there is no
+security question or CAPTCHA by design: the trial showed sales pitches are
+written by people, so a puzzle stops none of them.
 
 Form *entries* reaching the dashboard is Connect's job, not this plugin's.
 
